@@ -129,6 +129,7 @@ public class ContinuousAimCommand extends Command {
         Translation2d toHub     = hub.minus(robotPose.getTranslation());
         double        distance  = toHub.getNorm();
         Rotation2d    targetHdg = new Rotation2d(toHub.getX(), toHub.getY());
+        targetHdg = targetHdg.plus(Rotation2d.fromDegrees(13)); // düzelt
 
         double errorDeg = wrapDegrees(targetHdg.getDegrees() - robotPose.getRotation().getDegrees());
 
