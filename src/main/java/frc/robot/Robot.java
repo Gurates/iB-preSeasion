@@ -6,15 +6,13 @@ package frc.robot;
 
 import com.ctre.phoenix6.HootAutoReplay;
 
-import edu.wpi.first.cameraserver.CameraServer;
 import edu.wpi.first.math.VecBuilder;
-import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.TimedRobot;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
-import frc.robot.commands.ShootCommand;
+import frc.robot.util.LimelightSim;
+import frc.robot.util.VisionTelemetry;
 
 public class Robot extends TimedRobot {
     private Command m_autonomousCommand;
@@ -27,14 +25,12 @@ public class Robot extends TimedRobot {
             .withJoystickReplay();
 
     private final boolean kUseLimelight = true;
-
+    private double m_lastVisionTimestamp = 0;
+    private final VisionTelemetry m_visionTelemetry = new VisionTelemetry();
+    private LimelightSim m_limelightSim;
 
     public Robot() {
         m_robotContainer = new RobotContainer();
-    }
-
-    public void robotInit(){
-        var camera = CameraServer.startAutomaticCapture();
     }
 
     @Override
@@ -49,7 +45,11 @@ public class Robot extends TimedRobot {
 
             LimelightHelpers.SetRobotOrientation("limelight", headingDeg, 0, 0, 0, 0, 0); // 
             var llMeasurement = LimelightHelpers.getBotPoseEstimate_wpiBlue_MegaTag2("limelight");
-            if (llMeasurement != null && llMeasurement.tagCount > 0 && Math.abs(omegaRps) < 2.0) {
+            m_visionTelemetry.update(llMeasurement);
+            if (llMeasurement != null && llMeasurement.tagCount > 0
+                    && llMeasurement.timestampSeconds != m_lastVisionTimestamp
+                    && Math.abs(omegaRps) < 2.0) {
+                m_lastVisionTimestamp = llMeasurement.timestampSeconds;
                 m_robotContainer.drivetrain.addVisionMeasurement(
                         llMeasurement.pose,
                         llMeasurement.timestampSeconds,
@@ -117,8 +117,12 @@ public class Robot extends TimedRobot {
     }
 
     @Override
-    public void simulationPeriodic() {
-        m_robotContainer.drivetrain.updateSimState(0.020, 12.0);
+    public void simulationInit() {
+        m_limelightSim = new LimelightSim();
+    }
 
+    @Override
+    public void simulationPeriodic() {
+        m_limelightSim.update(m_robotContainer.drivetrain.getStateCopy());
     }
 }
